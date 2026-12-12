@@ -5,6 +5,7 @@ from typing import Generator, NamedTuple, Optional
 
 import pandas as pd
 
+
 class Ride(NamedTuple):
     id: str
     num_rides: int
@@ -14,14 +15,14 @@ class Ride(NamedTuple):
     start_time: datetime
 
 
-class RidesDataloader():
+class RidesDataloader:
     def __init__(
-            self, 
-            db_path: Path, 
-            start_time: Optional[datetime] = None, 
-            end_time: Optional[datetime] = None,
-            limit: int = 1_000
-        ) -> None:
+        self,
+        db_path: Path,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        limit: int = 1_000,
+    ) -> None:
         self.db_path = db_path
 
         match (start_time, end_time):
@@ -52,7 +53,8 @@ class RidesDataloader():
 
         return df
 
-class StationDataLoader():
+
+class StationDataLoader:
     def __init__(self, db_path: Path) -> None:
         self.db_path = db_path
         self.query = "SELECT * FROM stations"

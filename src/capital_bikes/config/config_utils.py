@@ -14,8 +14,7 @@ def load_config() -> SimpleNamespace:
     with open(file=cfg_path, mode="r") as f:
         cfg = json.load(f, object_hook=lambda d: SimpleNamespace(**d))
 
-    
-    if cfg: return cfg
+    if cfg:
+        return cfg
 
     raise ValueError("Config file not loaded.")
-    

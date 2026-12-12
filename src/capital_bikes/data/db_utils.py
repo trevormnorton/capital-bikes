@@ -16,7 +16,9 @@ from capital_bikes.utils.actions import Actions
 import requests
 import tqdm
 
-REMOTE_DATA_URL: Final[str] = "https://s3.amazonaws.com/capitalbikeshare-data/{}{:02d}-capitalbikeshare-tripdata.zip"
+REMOTE_DATA_URL: Final[str] = (
+    "https://s3.amazonaws.com/capitalbikeshare-data/{}{:02d}-capitalbikeshare-tripdata.zip"
+)
 """
 URL for downloading the raw zip files.
 """
@@ -70,7 +72,7 @@ CREATE TABLE stations (
 """
 
 RIDES_TABLE_INSERT_SQL: Final[str] = (
-    f"INSERT INTO rides VALUES ({", ".join(["?"] * NUM_COLS_RIDES)}) "
+    f"INSERT INTO rides VALUES ({', '.join(['?'] * NUM_COLS_RIDES)}) "
     "ON CONFLICT(startTime, startStationId, endStationId, isMember) "
     "DO UPDATE SET numberOfRides = numberOfRides + 1;"
 )
@@ -78,36 +80,48 @@ RIDES_TABLE_INSERT_SQL: Final[str] = (
 SQL command to insert data into the `rides` table. 
 """
 
-STATION_TABLE_INSERT_SQL: Final[str] = "INSERT INTO stations VALUES (?, ?, ?, ?) ON CONFLICT(stationId) DO NOTHING;"
+STATION_TABLE_INSERT_SQL: Final[str] = (
+    "INSERT INTO stations VALUES (?, ?, ?, ?) ON CONFLICT(stationId) DO NOTHING;"
+)
 
 EST_TZ: Final[ZoneInfo] = ZoneInfo("America/New_York")
 
+
 def _round_hours(dt: datetime.datetime, resolution: int) -> str:
     assert 24 % resolution == 0
-    return dt.replace(hour=(dt.hour // resolution) * resolution, minute=0, second=0, microsecond=0).isoformat()
+    return dt.replace(
+        hour=(dt.hour // resolution) * resolution, minute=0, second=0, microsecond=0
+    ).isoformat()
+
 
 _get_ride_items = itemgetter(*RIDE_TARGET_INDICES)
 _get_station_items = itemgetter(*STATION_TARGET_INDICES)
+
 
 def _parse_text_for_ride(text: list[str], resolution: int) -> tuple[str, str, Any, int]:
     args = _get_ride_items(text)
     return _parse_ride(*args, resolution=resolution)
 
+
 def _parse_ride(*args, resolution: int) -> tuple[str, str, Any, int]:
-    start_dt =  datetime.datetime.strptime(args[0], "%Y-%m-%d %H:%M:%S.%f").astimezone(EST_TZ)
+    start_dt = datetime.datetime.strptime(args[0], "%Y-%m-%d %H:%M:%S.%f").astimezone(
+        EST_TZ
+    )
     return (_round_hours(start_dt, resolution), *args[1:], 1)
+
 
 def _parse_text_for_station(text: list[str]) -> tuple[str, str, float, float]:
     args = _get_station_items(text)
     return args
+
 
 def process_updates(args: Namespace, cfg: SimpleNamespace):
     db_path = Path(cfg.database_path)
     raw_path = Path(cfg.raw_data_path)
 
     resolution = (
-        args.resolution 
-        if hasattr(args, "resolution") and args.resolution 
+        args.resolution
+        if hasattr(args, "resolution") and args.resolution
         else cfg.hourly_resolution
     )
 
@@ -136,7 +150,6 @@ def download_raw_file(year: int, month: int):
         print(f"Failed to download. Status code: {request.status_code}.")
 
 
-
 def reload_database(db_path: Path, raw_path: Path, resolution: int, create_index: bool):
     clear_database(db_path)
 
@@ -150,7 +163,6 @@ def reload_database(db_path: Path, raw_path: Path, resolution: int, create_index
 
     con.commit()
 
-
     # Iterate through raw zip files here and load to database
     for filename in tqdm.tqdm(os.listdir(raw_path), colour="MAGENTA"):
         if not filename.endswith(".zip"):
@@ -161,22 +173,30 @@ def reload_database(db_path: Path, raw_path: Path, resolution: int, create_index
         with zipfile.ZipFile(file, mode="r") as zp:
             csv_filename = zp.namelist()[0]
             with zp.open(csv_filename, mode="r") as csv_file:
-                text_stream = io.TextIOWrapper(csv_file, encoding='utf-8')
+                text_stream = io.TextIOWrapper(csv_file, encoding="utf-8")
                 text_stream = islice(text_stream, 1, None)
-                text_stream = (text.replace('"', '') for text in text_stream)
-                text_stream = (text.rstrip().split(',') for text in text_stream)
+                text_stream = (text.replace('"', "") for text in text_stream)
+                text_stream = (text.rstrip().split(",") for text in text_stream)
                 rides_stream, stations_stream = itertools.tee(text_stream, 2)
-                rides_stream = (_parse_text_for_ride(text, resolution=resolution) for text in rides_stream)
+                rides_stream = (
+                    _parse_text_for_ride(text, resolution=resolution)
+                    for text in rides_stream
+                )
 
-                stations_stream = (_parse_text_for_station(text) for text in stations_stream)
+                stations_stream = (
+                    _parse_text_for_station(text) for text in stations_stream
+                )
 
-                for batch_rides, batch_stations in zip(batched(rides_stream, 10_000), batched(stations_stream, 10_000)):
+                for batch_rides, batch_stations in zip(
+                    batched(rides_stream, 10_000), batched(stations_stream, 10_000)
+                ):
                     cur.executemany(RIDES_TABLE_INSERT_SQL, batch_rides)
                     cur.executemany(STATION_TABLE_INSERT_SQL, batch_stations)
 
                 con.commit()
 
     con.close()
+
 
 def clear_database(db_path: Path):
     db_path.unlink(missing_ok=True)
