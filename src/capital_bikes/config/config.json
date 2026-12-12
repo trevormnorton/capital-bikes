@@ -1,0 +1,6 @@
+{
+    "database_path": "/home/trevormnorton/capital-bikes/bikes.db",
+    "raw_data_path": "/home/trevormnorton/capital-bikes/data",
+    "hourly_resolution" : 6,
+    "create_start_time_index": true
+}
